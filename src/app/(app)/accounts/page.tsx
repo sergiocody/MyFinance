@@ -728,7 +728,7 @@ export default function AccountsPage() {
   }
 
   async function handleSyncAll() {
-    const automated = accounts.filter(a => a.account_mode === "automated");
+    const automated = accounts.filter(a => a.account_mode === "automated" && a.is_active);
     if (automated.length === 0) return;
     setSyncingAll(true);
     let success = 0;
@@ -1019,7 +1019,7 @@ export default function AccountsPage() {
           </h1>
         </div>
         <div className="flex flex-col-reverse gap-2 sm:flex-row sm:items-center">
-          {accounts.some(a => a.account_mode === "automated") && (
+          {accounts.some(a => a.account_mode === "automated" && a.is_active) && (
             <button
               onClick={handleSyncAll}
               disabled={syncingAll}
