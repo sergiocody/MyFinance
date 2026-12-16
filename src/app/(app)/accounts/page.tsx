@@ -929,19 +929,31 @@ export default function AccountsPage() {
           <div className="relative z-10 -mr-2 ml-auto flex items-center gap-1">
             {account.account_mode === "automated" &&
               (connection?.status === "linked" ? (
-                <button
-                  type="button"
-                  onClick={() => handleSync(account.id)}
-                  disabled={syncing === account.id}
-                  className="btn btn-ghost btn-sm hover:text-[var(--color-tertiary)]"
-                >
-                  <RefreshCw
-                    size={14}
-                    aria-hidden
-                    className={syncing === account.id ? "animate-spin" : ""}
-                  />
-                  {syncing === account.id ? "Syncing…" : "Sync"}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleSync(account.id)}
+                    disabled={syncing === account.id}
+                    className="btn btn-ghost btn-sm hover:text-[var(--color-tertiary)]"
+                  >
+                    <RefreshCw
+                      size={14}
+                      aria-hidden
+                      className={syncing === account.id ? "animate-spin" : ""}
+                    />
+                    {syncing === account.id ? "Syncing…" : "Sync"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleConnectBank(account.id)}
+                    disabled={syncing === account.id}
+                    aria-label={`Reconnect ${account.name}`}
+                    title="Reconnect bank (renew consent or add products)"
+                    className="btn btn-ghost btn-sm hover:text-[var(--color-tertiary)]"
+                  >
+                    <Link2 size={14} aria-hidden />
+                  </button>
+                </>
               ) : (
                 <button
                   type="button"
