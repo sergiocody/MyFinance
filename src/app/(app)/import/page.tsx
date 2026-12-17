@@ -6,7 +6,9 @@ import { useAuth } from "@/components/AuthProvider";
 import { supabase } from "@/lib/supabase";
 import { Card } from "@/components/Card";
 import { LabelMultiSelect } from "@/components/LabelMultiSelect";
+import { CardPaymentMatcher } from "@/components/CardPaymentMatcher";
 import { createTransactionHash, formatCurrency, formatDate } from "@/lib/utils";
+import { isSpreadsheetFile, SPREADSHEET_EXTENSIONS, spreadsheetToCsv } from "@/lib/spreadsheet";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -262,6 +264,10 @@ export default function ImportPage() {
 
   const baseBalance = parseFloat(balanceOverride) || 0;
   const selectedCount = transactions.filter((t) => t.selected).length;
+  const statementStart = transactions.reduce<string | null>(
+    (earliest, t) => (t.date && (!earliest || t.date < earliest) ? t.date : earliest),
+    null
+  );
   const projectedBalance = currentAccount
     ? baseBalance +
       transactions
@@ -312,7 +318,13 @@ export default function ImportPage() {
         return;
       }
 
-      const text = await file.text();
+      let text: string;
+      try {
+        text = isSpreadsheetFile(file.name) ? await spreadsheetToCsv(file) : await file.text();
+      } catch {
+        setError("The spreadsheet could not be read. Export it again from your bank or save it as CSV.");
+        return;
+      }
 
       const lines = text.trim().split("\n");
       if (lines.length < 2) {
@@ -780,16 +792,16 @@ export default function ImportPage() {
             >
               <Upload className="mb-4 h-10 w-10 text-[var(--color-secondary)] sm:h-12 sm:w-12" aria-hidden />
               <p className="mb-2 text-sm font-medium text-[var(--color-primary)]">
-                Drop your CSV file here
+                Drop your CSV or Excel file here
               </p>
               <p className="mb-4 text-xs text-[var(--color-secondary)]">
-                or choose one with the button below. Supports CSV exports from most banks.
+                or choose one with the button below. Supports CSV and Excel (.xls, .xlsx) exports from most banks.
               </p>
               <label className="btn btn-primary w-full cursor-pointer sm:w-auto">
                 Browse Files
                 <input
                   type="file"
-                  accept=".csv,.tsv,.txt"
+                  accept={[".csv", ".tsv", ".txt", ...SPREADSHEET_EXTENSIONS].join(",")}
                   onChange={handleFileInput}
                   className="sr-only"
                 />
@@ -801,7 +813,7 @@ export default function ImportPage() {
               <ol className="mt-2 list-inside list-decimal space-y-1 text-xs">
                 <li>Select the account to import into</li>
                 <li>Choose Gemini, Ollama Gemma, Ollama Qwen, or No AI as the parser</li>
-                <li>Drop your bank CSV export file</li>
+                <li>Drop your bank CSV or Excel export file</li>
                 <li>The selected parser analyzes and categorizes each transaction</li>
                 <li>Review, adjust categories, and confirm</li>
               </ol>
@@ -1137,6 +1149,10 @@ export default function ImportPage() {
             </div>
           </div>
         </Card>
+      )}
+
+      {step === "done" && currentAccount?.type === "credit_card" && statementStart && (
+        <CardPaymentMatcher card={currentAccount} accounts={accounts} since={statementStart} />
       )}
 
       <ImportHistory />

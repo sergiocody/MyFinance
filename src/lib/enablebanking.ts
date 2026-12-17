@@ -9,6 +9,7 @@
 
 import { createClient, SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
+import { findCardAccountForPayment, isCardPaymentDescription } from "./cardStatement";
 import * as crypto from "crypto";
 
 const BASE_URL = "https://api.enablebanking.com";
@@ -368,7 +369,7 @@ export async function syncAccountTransactions(
 
   const { data: syncedAccount } = await db
     .from("accounts")
-    .select("iban")
+    .select("iban, bank_name")
     .eq("id", accountId)
     .eq("user_id", userId)
     .single();
@@ -429,7 +430,7 @@ export async function syncAccountTransactions(
   // Load user's other accounts to match transfers
   const { data: userAccounts } = await db
     .from("accounts")
-    .select("id, name, bank_name, iban")
+    .select("id, name, bank_name, iban, type, is_active, parent_account_id")
     .neq("id", accountId);
 
   let imported = 0;
@@ -478,6 +479,21 @@ export async function syncAccountTransactions(
         type = "transfer";
         sourceAccountId = matchedByIban.id;
         transferToAccountId = accountId;
+    }
+
+    // Card statement debits (e.g. "RECIBO VISA CLASICA") pay off a card account whose
+    // purchases are tracked individually, so they must not count as an expense.
+    if (tx.credit_debit_indicator === "DBIT" && isCardPaymentDescription(description)) {
+      const card = findCardAccountForPayment(
+        description,
+        { id: accountId, bank_name: syncedAccount?.bank_name ?? null },
+        userAccounts ?? []
+      );
+      if (card) {
+        type = "transfer";
+        sourceAccountId = accountId;
+        transferToAccountId = card.id;
+      }
     }
 
     const { error } = await db.from("transactions").insert({

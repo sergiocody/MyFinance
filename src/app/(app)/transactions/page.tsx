@@ -9,6 +9,7 @@ import { Card } from "@/components/Card";
 import { LabelMultiSelect } from "@/components/LabelMultiSelect";
 import Modal from "@/components/Modal";
 import { SplitModal } from "@/components/SplitModal";
+import { CardPaymentBreakdown, isCardPayment } from "@/components/CardPaymentBreakdown";
 import { createTransactionHash, formatCurrency, formatDate } from "@/lib/utils";
 import {
   ArrowDownLeft,
@@ -651,7 +652,7 @@ export default function TransactionsPage() {
   async function toggleExpand(tx: TransactionWithRelations) {
     const next = !expandedParents[tx.id];
     setExpandedParents((prev) => ({ ...prev, [tx.id]: next }));
-    if (next && !splitChildren[tx.id]) {
+    if (next && tx.is_split && !splitChildren[tx.id]) {
       await loadChildren(tx.id);
     }
   }
@@ -1286,6 +1287,27 @@ export default function TransactionsPage() {
                       ))}
                     </div>
                   )}
+
+                  {isCardPayment(tx) && tx.destination_account && (
+                    <div className="space-y-2 rounded-md border border-[var(--color-border)] bg-[rgba(26,28,30,0.02)] px-3 pb-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(tx)}
+                        aria-expanded={Boolean(expandedParents[tx.id])}
+                        className="pressable tap-target flex w-full items-center justify-between text-xs font-medium text-[var(--color-primary)]"
+                      >
+                        <span>{expandedParents[tx.id] ? "Hide card purchases" : "Show card purchases"}</span>
+                        <ChevronDown
+                          size={16}
+                          aria-hidden
+                          className={`transition-transform duration-150 ${expandedParents[tx.id] ? "" : "-rotate-90"}`}
+                        />
+                      </button>
+                      {expandedParents[tx.id] && (
+                        <CardPaymentBreakdown payment={tx} card={tx.destination_account} />
+                      )}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -1323,6 +1345,7 @@ export default function TransactionsPage() {
               transactions.flatMap((tx) => {
                 const isExpanded = Boolean(expandedParents[tx.id]);
                 const children = splitChildren[tx.id] ?? [];
+                const cardPayment = isCardPayment(tx);
                 const rows: React.ReactNode[] = [];
                 rows.push(
                 <tr
@@ -1335,11 +1358,15 @@ export default function TransactionsPage() {
                   </td>
                   <td className="w-full max-w-0 px-4 py-3">
                     <div className="flex items-start gap-2">
-                      {tx.is_split && (
+                      {(tx.is_split || cardPayment) && (
                         <button
                           type="button"
                           onClick={() => toggleExpand(tx)}
-                          aria-label={isExpanded ? "Collapse splits" : "Expand splits"}
+                          aria-label={
+                            cardPayment
+                              ? isExpanded ? "Hide card purchases" : "Show card purchases"
+                              : isExpanded ? "Collapse splits" : "Expand splits"
+                          }
                           aria-expanded={isExpanded}
                           className="btn btn-ghost btn-icon -my-2 -ml-2"
                         >
@@ -1506,6 +1533,16 @@ export default function TransactionsPage() {
                       </tr>
                     );
                   });
+                }
+                if (cardPayment && isExpanded && tx.destination_account) {
+                  rows.push(
+                    <tr key={`${tx.id}-card`} className="bg-[rgba(26,28,30,0.02)]">
+                      <td className="hidden px-4 py-2 xl:table-cell" />
+                      <td className="px-4 py-3 pl-12" colSpan={5}>
+                        <CardPaymentBreakdown payment={tx} card={tx.destination_account} />
+                      </td>
+                    </tr>
+                  );
                 }
                 return rows;
               })
